@@ -8,7 +8,7 @@ app.use(express.json());
 
 app.get("/", (req, res) => {
   res.json({
-    message: "StockFlow API is running"
+    message: "StockFlow is working correctly"
   });
 });
 
