@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Compiled output
+dist/
+
+# Environment variables
+.env*
+!.env.example
+
+# Testing
+coverage/
+
+# Logs
+*.log
