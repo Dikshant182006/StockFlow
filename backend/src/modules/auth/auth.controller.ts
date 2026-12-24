@@ -1,6 +1,8 @@
-import { registerSchema } from "./auth.validation.js"
-import { registerUser } from "./auth.service.js";
+import { loginSchema, registerSchema } from "./auth.validation.js"
+import { loginUser, registerUser } from "./auth.service.js";
 import type { Request, Response } from "express";
+import jwt from "jsonwebtoken";
+
 
 export const register = async (req: Request, res: Response) => {
   try {
@@ -21,6 +23,61 @@ export const register = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
+    });
+  }
+}
+
+export const login = async (req: Request, res: Response) => {
+  try {
+    const validation = loginSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid login details",
+      });
+    }
+
+    const user = await loginUser(validation.data);
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    const secret = process.env.JWT_SECRET;
+
+    if (!secret) {
+      throw new Error("JWT_SECRET is not configured");
+    }
+
+    const token = jwt.sign(
+      { userId: user.id },
+      secret,
+      { expiresIn: "1d" }
+    );
+
+    res.cookie("stockflow_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+      path: "/",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Login successful",
+      user,
+    });
+  } catch (error) {
+    console.error("Login error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
     });
   }
 }

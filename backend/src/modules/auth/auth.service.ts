@@ -1,5 +1,5 @@
 import prisma from "../../config/primsa.js";
-import type { RegisterInput } from "./auth.validation.js";
+import type { LoginInput, RegisterInput } from "./auth.validation.js";
 import bcrypt from "bcrypt";
 
 export const registerUser = async (data: RegisterInput) => {
@@ -30,4 +30,31 @@ export const registerUser = async (data: RegisterInput) => {
   })
 
   return user;
+}
+
+export const loginUser = async (data: LoginInput) => {
+  const user = await prisma.user.findUnique({
+    where: {
+      email: data.email,
+    }
+  })
+
+  if (!user) {
+    throw new Error("User not register");
+  }
+
+  const isPasswordHashed = await bcrypt.compare(
+    data.password,
+    user.passwordHash,
+  )
+
+  if (!isPasswordHashed) {
+    throw new Error("Password is not matched");
+  }
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+  }
 }
