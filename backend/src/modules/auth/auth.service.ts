@@ -49,7 +49,7 @@ export const loginUser = async (data: LoginInput) => {
   )
 
   if (!isPasswordHashed) {
-    throw new Error("Password is not matched");
+    return null;
   }
 
   return {
