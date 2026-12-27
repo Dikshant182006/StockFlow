@@ -12,31 +12,123 @@ datasource db {
   provider = "postgresql"
 }
 
-model User {
-  id                            String  @id @default(uuid()) @db.Uuid
-  name                          String
-  email                         String  @unique
-  passwordHash                  String
-  createdAt                     DateTime @default(now())
-  updatedAt                     DateTime @updatedAt
-
-  products                      Product[]
+enum UserRole {
+  OWNER
+  MANAGER
+  STAFF
 }
 
-model Product {
-  id                            String @id @default(uuid())  @db.Uuid
-  userId                        String @db.Uuid
-  name                          String
-  sku                           String?
-  description                   String?
-  category                      String?
-  unit                          String @default("pcs")
-  quantity                      Int @default(0)
-  lowStockThreshold             Int @default(5)
-  createdAt                     DateTime  @default(now())
-  updatedAt                     DateTime  @updatedAt
+enum StockMovementReason {
+  INITIAL_STOCK
+  PURCHASE
+  SALE
+  SALE_CANCELLATION
+  ADJUSTMENT
+  TRANSFER_IN
+  TRANSFER_OUT
+  RETURN
+}
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  @@unique([userId, sku])
+model Business {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users            User[]
+  stores           Store[]
+  products         Product[]
+  storeInventories StoreInventory[]
+  stockMovements   StockMovement[]
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(OWNER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  stockMovements StockMovement[] @relation("MovementCreatedBy")
+
+  @@index([businessId])
+}
+
+model Store {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  name       String
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business       Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  inventories    StoreInventory[]
+  stockMovements StockMovement[]
+
+  @@index([businessId])
+}
+
+// Product describes what the item is
+model Product {
+  id                String   @id @default(uuid()) @db.Uuid
+  businessId        String   @db.Uuid
+  name              String
+  sku               String?
+  description       String?
+  category          String?
+  unit              String   @default("pcs")
+  lowStockThreshold Int      @default(5)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business       Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  inventories    StoreInventory[]
+  stockMovements StockMovement[]
+
+  @@unique([businessId, sku])
+}
+
+// StoreInventory describes how much of that item a particular store has.
+model StoreInventory {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  storeId    String   @db.Uuid
+  productId  String   @db.Uuid
+  quantity   Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  store    Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, productId])
+}
+
+model StockMovement {
+  id             String              @id @default(uuid()) @db.Uuid
+  businessId     String              @db.Uuid
+  storeId        String              @db.Uuid
+  productId      String              @db.Uuid
+  userId         String              @db.Uuid
+  quantityChange Int
+  reason         StockMovementReason
+  referenceId    String?
+  referenceType  String?
+  note           String?
+  createdAt      DateTime            @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  store    Store    @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  user     User     @relation("MovementCreatedBy", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([businessId])
+  @@index([storeId, productId])
   @@index([userId])
+  @@index([referenceType, referenceId])
 }

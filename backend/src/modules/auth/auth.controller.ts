@@ -9,15 +9,44 @@ export const register = async (req: Request, res: Response) => {
     const validation = registerSchema.safeParse(req.body);
 
     if (!validation.success) {
-      throw new Error("Invalid registration details");
+      return res.status(400).json({
+        success: false,
+        message: "Invalid registration details",
+        errors: validation.error.issues,
+      });
     }
 
-    const user = await registerUser(validation.data);
+    const secret = process.env.JWT_SECRET;
+
+    if (!secret) {
+      throw new Error("JWT_SECRET is not configured");
+    }
+
+    const result = await registerUser(validation.data);
+
+    if (!result) {
+      return res.status(409).json({
+        success: false,
+        message: "Email Already Registered",
+      });
+    }
+
+    const token = jwt.sign({ userId: result.user.id }, secret, {
+      expiresIn: "1d",
+    });
+
+    res.cookie("stockflow_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+      path: "/",
+    });
 
     return res.status(201).json({
       success: true,
       message: "User Registered Successfully",
-      data: user,
+      data: result,
     });
   } catch (error) {
     return res.status(500).json({
@@ -87,7 +116,7 @@ export const logout = async (req: Request, res: Response) => {
   });
 
   return res.status(200).json({
-    status: true,
+    success: true,
     message: "Logout Successfully",
   });
 };
@@ -102,13 +131,15 @@ export const getMe = async (req: Request, res: Response) => {
         id: true,
         name: true,
         email: true,
+        role: true,
+        businessId: true,
         createdAt: true,
         updatedAt: true,
       },
     });
 
     if (!user) {
-      return res.status(400).json({
+      return res.status(404).json({
         success: false,
         message: "User not found",
       });
@@ -120,7 +151,7 @@ export const getMe = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.log("Error :", error);
-    
+
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
