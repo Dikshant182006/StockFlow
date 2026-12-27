@@ -6,31 +6,57 @@ export const registerUser = async (data: RegisterInput) => {
   const existingUser = await prisma.user.findUnique({
     where: {
       email: data.email,
-    }
-  })
+    },
+  });
 
   if (existingUser) {
-    throw new Error("Email is already registered");
+    return null;
   }
 
-  const hashedPassword = await bcrypt.hash(data.password, 12);
+  const passwordHash = await bcrypt.hash(data.password, 12);
 
-  const user = await prisma.user.create({
-    data: {
-      name: data.name,
-      email: data.email,
-      passwordHash: hashedPassword,
-    },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      createdAt: true,
-    }
-  })
+  const result = await prisma.$transaction(async (tx) => {
+    const business = await tx.business.create({
+      data: {
+        name: data.businessName,
+      },
+    });
 
-  return user;
-}
+    const user = await tx.user.create({
+      data: {
+        name: data.name,
+        email: data.email,
+        passwordHash,
+        role: "OWNER",
+        businessId: business.id,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        businessId: true,
+        createdAt: true,
+      },
+    });
+
+    const store = await tx.store.create({
+      data: {
+        name: "Main Store",
+        isDefault: true,
+        businessId: business.id,
+      },
+    });
+
+    return {
+      user,
+      business,
+      store,
+    };
+  });
+
+  return result;
+};
 
 export const loginUser = async (data: LoginInput) => {
   const user = await prisma.user.findUnique({
@@ -40,7 +66,7 @@ export const loginUser = async (data: LoginInput) => {
   })
 
   if (!user) {
-    throw new Error("User not register");
+    return null;
   }
 
   const isPasswordHashed = await bcrypt.compare(
@@ -56,5 +82,7 @@ export const loginUser = async (data: LoginInput) => {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
+    businessId: user.businessId,
   }
 }
