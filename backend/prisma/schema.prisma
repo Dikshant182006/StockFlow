@@ -79,10 +79,14 @@ model Product {
   businessId        String   @db.Uuid
   name              String
   sku               String?
+  barcode           String?
   description       String?
   category          String?
   unit              String   @default("pcs")
+  costPrice         Decimal  @db.Decimal(10, 2)
+  sellingPrice      Decimal  @db.Decimal(10, 2)
   lowStockThreshold Int      @default(5)
+  isActive          Boolean  @default(true)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -91,6 +95,7 @@ model Product {
   stockMovements StockMovement[]
 
   @@unique([businessId, sku])
+  @@unique([businessId, barcode])
 }
 
 // StoreInventory describes how much of that item a particular store has.

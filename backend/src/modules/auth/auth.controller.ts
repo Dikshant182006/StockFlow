@@ -6,6 +6,7 @@ import prisma from "../../config/primsa.js";
 
 export const register = async (req: Request, res: Response) => {
   try {
+    // Checks that the incoming request body is matches with the zod schema
     const validation = registerSchema.safeParse(req.body);
 
     if (!validation.success) {
