@@ -1,7 +1,7 @@
-import type { RequestHandler } from "express";
+import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 
-export const authenticate: RequestHandler = (req, res, next) => {
+export const authenticate = (req: Request, res: Response, next: NextFunction) => {
   const token = req.cookies?.stockflow_token;
 
   // Check whether the cookie exists
@@ -40,8 +40,11 @@ export const authenticate: RequestHandler = (req, res, next) => {
       return;
     }
 
+
     // Attach the user ID to the request
     req.userId = decoded.userId;
+    req.businessId = decoded.businessId;
+    console.log("Business ID:", decoded.businessId);
 
     // Allow the request to continue
     next();
