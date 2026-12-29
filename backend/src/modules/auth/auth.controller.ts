@@ -32,7 +32,7 @@ export const register = async (req: Request, res: Response) => {
       });
     }
 
-    const token = jwt.sign({ userId: result.user.id }, secret, {
+    const token = jwt.sign({ userId: result.user.id, businessId: result.business.id }, secret, {
       expiresIn: "1d",
     });
 
@@ -83,7 +83,7 @@ export const login = async (req: Request, res: Response) => {
       throw new Error("JWT_SECRET is not configured");
     }
 
-    const token = jwt.sign({ userId: user.id }, secret, { expiresIn: "1d" });
+    const token = jwt.sign({ userId: user.id, businessId: user.businessId }, secret, { expiresIn: "1d" });
 
     res.cookie("stockflow_token", token, {
       httpOnly: true,

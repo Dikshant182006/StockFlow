@@ -26,6 +26,13 @@ export const createProduct = async (
         ...productData,
         businessId,
       },
+      include: {
+        business: {
+          select: {
+            name: true,
+          },
+        },
+      },
     });
 
     await tx.storeInventory.create({
@@ -50,6 +57,8 @@ export const createProduct = async (
       });
     }
 
-    return product;
+    return {
+      product,
+    };
   });
 };
