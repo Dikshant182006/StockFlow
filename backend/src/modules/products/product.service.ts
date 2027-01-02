@@ -1,4 +1,4 @@
-import { type createProductInput } from "./product.validation.js";
+import { type createProductInput, type updateProductInput } from "./product.validation.js";
 import prisma from "../../config/primsa.js";
 
 export const createProduct = async (
@@ -6,7 +6,7 @@ export const createProduct = async (
   businessId: string,
   userId: string,
 ) => {
-  const { initialQuantity, ...productData } = data;
+  const { initialQuantity= 0, ...productData } = data;
 
   return await prisma.$transaction(async (tx) => {
     const defaultStore = await tx.store.findFirst({
@@ -62,3 +62,84 @@ export const createProduct = async (
     };
   });
 };
+
+export const getProductById = async (productId: string, businessId: string) => {
+  const product = await prisma.product.findFirst({
+    where: {
+      id: productId,
+      businessId,
+    },
+    include: {
+      business: {
+        select: {
+          name: true,
+        },
+      },
+      inventories: {
+        select: {
+          quantity: true,
+          store: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!product) {
+    return null;
+  }
+
+  return product;
+};
+
+export const updateProductById = async (productId: string, businessId: string, data: updateProductInput) => {
+  const existingProduct = await prisma.product.findFirst({
+    where: {
+      id: productId,
+      businessId,
+      isActive: true,
+    }
+  })
+
+  if (!existingProduct) {
+    return null;
+  }
+
+  const updateProduct = await prisma.product.update({
+    where: {
+      id: existingProduct.id
+    },
+    data,
+  })
+
+  return updateProduct;
+}
+
+export const deleteProductById = async (productId: string, businessId: string) => {
+  const existingProduct = await prisma.product.findFirst({
+    where: {
+      id: productId,
+      businessId,
+      isActive: true,
+    }
+  })
+
+  if (!existingProduct) {
+    return null;
+  }
+
+  const deletedProduct = await prisma.product.update({
+    where: {
+      id: existingProduct.id,
+    },
+    data: {
+      isActive: false,
+    }
+  })
+
+  return deletedProduct;
+}
